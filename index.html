@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Binary ⇄ Decimal Converter</title>
+  <meta name="description" content="A tiny educational tool that converts between binary and decimal and shows the working steps." />
+  <style>
+    :root{ --bg:#0b1220; --panel:#0f172a; --text:#e5e7eb; --muted:#94a3b8; --accent:#38bdf8; --ok:#34d399; --warn:#fbbf24; --err:#f87171; }
+    @media (prefers-color-scheme: light){ :root{ --bg:#ffffff; --panel:#f8fafc; --text:#0f172a; --muted:#475569 } }
+    *{ box-sizing:border-box }
+    body{ margin:0; font:16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial; color:var(--text); background:radial-gradient(1200px 600px at 90% -10%, rgba(56,189,248,.12), transparent 60%), var(--bg) }
+    .container{ max-width:900px; margin:auto; padding:24px }
+    header{ text-align:center; padding:20px 0 }
+    h1{ margin:0 0 8px; font-size:clamp(24px, 4vw, 36px) }
+    p.lead{ margin:0; color:var(--muted) }
+    .card{ background:color-mix(in oklab, var(--panel) 85%, transparent); border:1px solid rgba(148,163,184,.2); border-radius:16px; padding:18px; margin:16px 0 }
+    label{ display:block; font-weight:600; margin-bottom:8px }
+    input{ width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(148,163,184,.35); background:transparent; color:inherit }
+    input:focus{ outline:3px solid rgba(56,189,248,.35); outline-offset:2px }
+    .row{ display:grid; grid-template-columns: 1fr 1fr; gap:16px }
+    @media (max-width:820px){ .row{ grid-template-columns:1fr } }
+    button{ padding:10px 14px; border-radius:12px; border:none; font-weight:700; cursor:pointer; color:#0b1220; background:linear-gradient(135deg, var(--accent), var(--ok)); }
+    button.secondary{ background:none; border:1px solid rgba(148,163,184,.35); color:inherit }
+    .muted{ color:var(--muted) }
+    .steps{ margin:10px 0; padding-left:20px }
+    .steps li{ margin:6px 0 }
+    .result{ font-size:20px; font-weight:800; margin-top:8px }
+    .error{ color:var(--err); font-weight:600 }
+    .pill{ display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:6px 10px; border:1px solid rgba(148,163,184,.25); color:var(--muted); font-size:12px }
+    footer{ color:var(--muted); text-align:center; padding:24px 0; border-top:1px solid rgba(148,163,184,.2); margin-top:24px }
+    code{ background:rgba(148,163,184,.15); padding:2px 6px; border-radius:8px }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <h1>Binary ⇄ Decimal Converter</h1>
+      <p class="lead">Type a number and see the working out step‑by‑step. Built with semantic HTML, vanilla JS, and accessible UI.</p>
+      <div class="pill" aria-hidden="true">Keyboard friendly • Screen reader friendly • No libraries</div>
+    </header>
+
+    <section class="row" aria-label="Converters">
+      <div class="card" aria-labelledby="b2d-heading">
+        <h2 id="b2d-heading">Binary → Decimal</h2>
+        <label for="bin">Binary (only 0 and 1)</label>
+        <input id="bin" name="bin" inputmode="numeric" pattern="[01]*" placeholder="e.g. 101101" aria-describedby="bin-help" />
+        <div id="bin-help" class="muted" style="margin-top:6px">Press Enter or click Convert.</div>
+        <div style="display:flex; gap:8px; margin-top:12px">
+          <button id="btn-b2d">Convert</button>
+          <button class="secondary" id="btn-clear-b2d" aria-label="Clear binary input">Clear</button>
+        </div>
+        <div id="b2d-output" class="result" role="status" aria-live="polite"></div>
+        <ol id="b2d-steps" class="steps"></ol>
+        <div id="b2d-error" class="error" role="alert" aria-live="assertive"></div>
+      </div>
+
+      <div class="card" aria-labelledby="d2b-heading">
+        <h2 id="d2b-heading">Decimal → Binary</h2>
+        <label for="dec">Decimal (0 or positive integer)</label>
+        <input id="dec" name="dec" inputmode="numeric" pattern="[0-9]*" placeholder="e.g. 45" aria-describedby="dec-help" />
+        <div id="dec-help" class="muted" style="margin-top:6px">Press Enter or click Convert.</div>
+        <div style="display:flex; gap:8px; margin-top:12px">
+          <button id="btn-d2b">Convert</button>
+          <button class="secondary" id="btn-clear-d2b" aria-label="Clear decimal input">Clear</button>
+        </div>
+        <div id="d2b-output" class="result" role="status" aria-live="polite"></div>
+        <ol id="d2b-steps" class="steps"></ol>
+        <div id="d2b-error" class="error" role="alert" aria-live="assertive"></div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="How it works">
+      <h2>How the maths works</h2>
+      <p>Binary <code>101101</code> equals decimal because <code>1×2⁵ + 0×2⁴ + 1×2³ + 1×2² + 0×2¹ + 1×2⁰</code> = <code>32 + 0 + 8 + 4 + 0 + 1 = 45</code>. For decimal → binary, we repeatedly divide by 2 and record remainders.</p>
+    </section>
+
+    <footer>
+      <small>© <span id="year"></span> Your Name — MIT License</small>
+    </footer>
+  </div>
+
+  <script>
+    const yearEl = document.getElementById('year');
+    yearEl.textContent = new Date().getFullYear();
+
+    // Binary -> Decimal
+    const binInput = document.getElementById('bin');
+    const b2dBtn = document.getElementById('btn-b2d');
+    const b2dOut = document.getElementById('b2d-output');
+    const b2dSteps = document.getElementById('b2d-steps');
+    const b2dErr = document.getElementById('b2d-error');
+
+    function binaryToDecimal(binStr){
+      let sum = 0; const steps = [];
+      for(let i = 0; i < binStr.length; i++){
+        const bit = Number(binStr[binStr.length - 1 - i]); // from LSB
+        const term = bit * (2 ** i);
+        steps.push(`${bit} × 2^${i} = ${term}`);
+        sum += term;
+      }
+      return { value: sum, steps: steps.reverse() };
+    }
+
+    function handleB2D(){
+      const s = (binInput.value || '').trim();
+      b2dErr.textContent = ''; b2dOut.textContent = ''; b2dSteps.innerHTML = '';
+      if(!s){ b2dErr.textContent = 'Enter a binary number.'; return }
+      if(!/^([01]+)$/.test(s)){ b2dErr.textContent = 'Only 0 and 1 are allowed.'; return }
+      const { value, steps } = binaryToDecimal(s);
+      b2dOut.textContent = `${s}₂ = ${value}₁₀`;
+      steps.forEach(t => { const li = document.createElement('li'); li.textContent = t; b2dSteps.appendChild(li) });
+    }
+
+    b2dBtn.addEventListener('click', handleB2D);
+    binInput.addEventListener('keydown', e => { if(e.key === 'Enter') handleB2D() });
+    document.getElementById('btn-clear-b2d').addEventListener('click', () => { binInput.value=''; b2dOut.textContent=''; b2dSteps.innerHTML=''; b2dErr.textContent='' })
+
+    // Decimal -> Binary
+    const decInput = document.getElementById('dec');
+    const d2bBtn = document.getElementById('btn-d2b');
+    const d2bOut = document.getElementById('d2b-output');
+    const d2bSteps = document.getElementById('d2b-steps');
+    const d2bErr = document.getElementById('d2b-error');
+
+    function decimalToBinary(n){
+      if(n === 0) return { value: '0', steps: ['0 / 2 = 0 remainder 0'] };
+      const parts = []; const steps = [];
+      while(n > 0){
+        const q = Math.floor(n / 2); const r = n % 2;
+        steps.push(`${n} / 2 = ${q} remainder ${r}`);
+        parts.push(r); n = q;
+      }
+      return { value: parts.reverse().join(''), steps };
+    }
+
+    function handleD2B(){
+      const s = (decInput.value || '').trim();
+      d2bErr.textContent=''; d2bOut.textContent=''; d2bSteps.innerHTML='';
+      if(!s){ d2bErr.textContent='Enter a decimal integer.'; return }
+      if(!/^\d+$/.test(s)){ d2bErr.textContent='Only digits 0–9 are allowed.'; return }
+      const n = Number(s);
+      if(!Number.isSafeInteger(n) || n < 0){ d2bErr.textContent='Enter a non‑negative whole number within safe range.'; return }
+      const { value, steps } = decimalToBinary(n);
+      d2bOut.textContent = `${s}₁₀ = ${value}₂`;
+      steps.forEach(t => { const li = document.createElement('li'); li.textContent = t; d2bSteps.appendChild(li) });
+    }
+
+    d2bBtn.addEventListener('click', handleD2B);
+    decInput.addEventListener('keydown', e => { if(e.key === 'Enter') handleD2B() });
+    document.getElementById('btn-clear-d2b').addEventListener('click', () => { decInput.value=''; d2bOut.textContent=''; d2bSteps.innerHTML=''; d2bErr.textContent='' })
+
+    // Accessibility niceties: move focus to result after convert
+    function moveFocusAfter(btn, out){ btn.addEventListener('click', () => out.focus && out.focus()) }
+    moveFocusAfter(b2dBtn, b2dOut); moveFocusAfter(d2bBtn, d2bOut);
+  </script>
+</body>
+
+</html>
